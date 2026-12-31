@@ -527,6 +527,107 @@ export function extractSynopsisFromHtml($: cheerio.CheerioAPI): string {
   return metaDesc || 'No synopsis found on the original page.';
 }
 
+const IGNORED_CHAPTER_URL_RE = /(?:[?&](?:sort|page|order)=|\/(?:search|login|register|genre|genres|tag|tags|bookmark|author|artist|account|user)\b)/i;
+const IGNORED_CHAPTER_TEXT_RE = /^(?:from\s+(?:ep|ch|chapter)|read\s+(?:first|latest|new)|first\s+(?:chapter|ep)|latest\s+(?:chapter|ep)|mulai\s+baca|chapter\s+awal|chapter\s+terbaru|next|prev|previous|sebelumnya|selanjutnya)\b/i;
+const PLACEHOLDER_IMG_RE = /(?:bg_transparency|transparent|blank\.(?:gif|png)|spacer\.(?:gif|png)|loading\.(?:gif|png)|pixel\.(?:gif|png)|avatar|logo|icon|banner|sponsor|ad-|emoji|1x1)/i;
+
+function cleanParsedChapterTitle(rawText: string, numStr: string): string {
+  const cleaned = rawText
+    .replace(/\s+/g, ' ')
+    .replace(
+      /(?:[\s\-–—·•|,:]+)?\b(?:\d+\s*(?:years?|yrs?|months?|mos?|weeks?|wks?|days?|hours?|hrs?|minutes?|mins?|seconds?|secs?|tahun|bulan|minggu|hari|jam|menit|detik)\s*(?:ago|yang\s+lalu|lalu)|just\s+now|yesterday|today|kemarin|hari\s+ini|baru\s+saja)\b.*$/i,
+      ''
+    )
+    // Strip Webtoon/list metadata noise like "Dec 29, 2024 like31,798 #644" or "12 Jan 2025"
+    .replace(/\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|mei|agt|agu|okt|des)[a-z]*\s+\d{1,2},?\s+\d{4}.*$/i, '')
+    .replace(/\s+\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|mei|agt|agu|okt|des)[a-z]*\s+\d{4}.*$/i, '')
+    .replace(/\s+like[\d,.\skm+]+(?:#\d+)?$/i, '')
+    .replace(/\s+#\d+$/, '')
+    .replace(/[\s\-–—·•|,:]+$/, '')
+    .trim();
+
+  return cleaned.length > 0 && cleaned.length <= 90 ? cleaned : `Chapter ${numStr}`;
+}
+
+function collectChaptersFromHtml(
+  $: cheerio.CheerioAPI,
+  pageUrl: URL,
+  isWebtoonHost: boolean
+): ParsedChapter[] {
+  const seenUrls = new Set<string>();
+  const chapters: ParsedChapter[] = [];
+  const chapterPattern = /(?:chapter|chap|ch|episode|ep|bab)[\s._\-/]*(\d+(?:\.\d+)?)/i;
+  const selfNoHash = pageUrl.toString().split('#')[0];
+
+  $('a[href]').each((_, el) => {
+    const href = $(el).attr('href');
+    if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+
+    let absUrl: URL;
+    try {
+      absUrl = new URL(href, pageUrl.toString());
+    } catch {
+      return;
+    }
+    if (absUrl.protocol !== 'http:' && absUrl.protocol !== 'https:') return;
+
+    const normalized = absUrl.toString().split('#')[0];
+    if (seenUrls.has(normalized) || normalized === selfNoHash) return;
+
+    // On Webtoons, only accept actual viewer episode links (skip ?sort=oldest, pagination, etc.)
+    if (isWebtoonHost && !/\/viewer(?:\?|$)/i.test(absUrl.pathname + absUrl.search)) {
+      return;
+    }
+    if (!isWebtoonHost && IGNORED_CHAPTER_URL_RE.test(absUrl.pathname + absUrl.search)) {
+      return;
+    }
+
+    const linkText = $(el).text().replace(/\s+/g, ' ').trim();
+    if (IGNORED_CHAPTER_TEXT_RE.test(linkText)) return;
+
+    let numStr = '';
+    if (isWebtoonHost) {
+      const epNo = absUrl.searchParams.get('episode_no');
+      const epMatch = `${linkText} ${absUrl.pathname}`.match(chapterPattern);
+      if (epMatch) {
+        numStr = epMatch[1];
+      } else if (epNo && /^\d+$/.test(epNo)) {
+        numStr = epNo;
+      } else {
+        return;
+      }
+    } else {
+      const match = `${linkText} ${absUrl.pathname}`.match(chapterPattern);
+      if (!match) return;
+      numStr = match[1];
+    }
+
+    const numVal = Number.parseFloat(numStr);
+    if (!Number.isFinite(numVal)) return;
+
+    const cleanedTitle = cleanParsedChapterTitle(linkText, numStr);
+    const wtEpNo = isWebtoonHost ? absUrl.searchParams.get('episode_no') : null;
+    const stableId =
+      wtEpNo && /^\d+$/.test(wtEpNo)
+        ? `html-ep-${wtEpNo}`
+        : `html-${Buffer.from(normalized).toString('base64url').slice(-12)}-${numStr}`;
+
+    seenUrls.add(normalized);
+    chapters.push({
+      id: stableId,
+      number: numStr,
+      numericOrder: wtEpNo && /^\d+$/.test(wtEpNo) ? Number.parseInt(wtEpNo, 10) : numVal,
+      title: cleanedTitle,
+      language: isWebtoonHost && /^\/id\//i.test(pageUrl.pathname) ? 'id' : 'en',
+      pageCount: 0,
+      url: normalized,
+      source: 'html',
+    });
+  });
+
+  return chapters;
+}
+
 export async function parseGenericHtmlSeries(rawUrl: string): Promise<ParsedSeries> {
   const res = await safeFetch(rawUrl, {
     allowedContentTypes: ['text/html', 'application/xhtml+xml'],
@@ -539,6 +640,7 @@ export async function parseGenericHtmlSeries(rawUrl: string): Promise<ParsedSeri
   const html = res.buffer.toString('utf8');
   const $ = cheerio.load(html);
   const pageUrl = new URL(res.finalUrl);
+  const isWebtoonHost = /(^|\.)webtoons\.com$/i.test(pageUrl.hostname);
 
   // Prefer series heading element (cleanest manga/webtoon title without site SEO suffix)
   const rawTitle =
@@ -567,57 +669,31 @@ export async function parseGenericHtmlSeries(rawUrl: string): Promise<ParsedSeri
     }
   }
 
-  // Extract chapter links
-  const seenUrls = new Set<string>();
-  const chapters: ParsedChapter[] = [];
-  const chapterPattern = /(?:chapter|chap|ch|episode|ep)[\s._\-/]*(\d+(?:\.\d+)?)/i;
+  let chapters = collectChaptersFromHtml($, pageUrl, isWebtoonHost);
 
-  $('a[href]').each((_, el) => {
-    const href = $(el).attr('href');
-    if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
-
-    let absUrl: URL;
-    try {
-      absUrl = new URL(href, pageUrl.toString());
-    } catch {
-      return;
+  // For Webtoons series pages, also fetch the oldest-first list so episodes start from Ep. 1
+  if (isWebtoonHost && /\/list(?:\?|$)/i.test(pageUrl.pathname + pageUrl.search)) {
+    const hasEp1 = chapters.some((c) => c.numericOrder === 1);
+    if (!hasEp1) {
+      try {
+        const oldestUrl = new URL(pageUrl.toString());
+        oldestUrl.searchParams.set('sort', 'oldest');
+        oldestUrl.searchParams.delete('page');
+        const oldRes = await safeFetch(oldestUrl.toString(), {
+          allowedContentTypes: ['text/html', 'application/xhtml+xml'],
+          maxBytes: 6 * 1024 * 1024,
+          headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
+        });
+        const old$ = cheerio.load(oldRes.buffer.toString('utf8'));
+        const oldestChapters = collectChaptersFromHtml(old$, new URL(oldRes.finalUrl), true);
+        if (oldestChapters.length > 0) {
+          chapters = [...oldestChapters, ...chapters];
+        }
+      } catch {
+        // Keep page 1 chapters if oldest-first fetch fails
+      }
     }
-    if (absUrl.protocol !== 'http:' && absUrl.protocol !== 'https:') return;
-
-    const normalized = absUrl.toString().split('#')[0];
-    if (seenUrls.has(normalized) || normalized === pageUrl.toString().split('#')[0]) return;
-
-    const linkText = $(el).text().replace(/\s+/g, ' ').trim();
-    const combined = `${linkText} ${absUrl.pathname}`;
-    const match = combined.match(chapterPattern);
-    if (!match) return;
-
-    // Avoid navigation links like "latest chapter" with no number
-    const numStr = match[1];
-    const numVal = Number.parseFloat(numStr);
-    if (!Number.isFinite(numVal)) return;
-
-    const rawLinkText = $(el).text().replace(/\s+/g, ' ').trim();
-    const cleanedTitle = rawLinkText
-      .replace(
-        /(?:[\s\-–—·•|,:]+)?\b(?:\d+\s*(?:years?|yrs?|months?|mos?|weeks?|wks?|days?|hours?|hrs?|minutes?|mins?|seconds?|secs?|tahun|bulan|minggu|hari|jam|menit|detik)\s*(?:ago|yang\s+lalu|lalu)|just\s+now|yesterday|today|kemarin|hari\s+ini|baru\s+saja)\b.*$/i,
-        ''
-      )
-      .replace(/[\s\-–—·•|,:]+$/, '')
-      .trim();
-
-    seenUrls.add(normalized);
-    chapters.push({
-      id: `html-${chapters.length + 1}-${numStr}`,
-      number: numStr,
-      numericOrder: numVal,
-      title: cleanedTitle.length > 0 && cleanedTitle.length <= 90 ? cleanedTitle : `Chapter ${numStr}`,
-      language: 'en',
-      pageCount: 0,
-      url: normalized,
-      source: 'html',
-    });
-  });
+  }
 
   if (!chapters.length) {
     throw new Error(
@@ -625,7 +701,7 @@ export async function parseGenericHtmlSeries(rawUrl: string): Promise<ParsedSeri
     );
   }
 
-  // Deduplicate by numeric chapter number so duplicate "Read First / Chapter 1" anchors don't repeat
+  // Deduplicate by numeric chapter number so duplicate anchors don't repeat
   const byChapterNum = new Map<number, ParsedChapter>();
   for (const ch of chapters) {
     const existing = byChapterNum.get(ch.numericOrder);
@@ -635,6 +711,7 @@ export async function parseGenericHtmlSeries(rawUrl: string): Promise<ParsedSeri
   }
 
   const dedupedChapters = Array.from(byChapterNum.values()).sort((a, b) => a.numericOrder - b.numericOrder);
+  const lang = isWebtoonHost && /^\/id\//i.test(pageUrl.pathname) ? 'id' : 'en';
 
   return {
     id: `html-${Buffer.from(pageUrl.toString()).toString('base64url').slice(0, 16)}`,
@@ -648,7 +725,7 @@ export async function parseGenericHtmlSeries(rawUrl: string): Promise<ParsedSeri
     coverUrl: resolvedCover,
     sourceUrl: res.finalUrl,
     source: 'html',
-    languages: ['en'],
+    languages: [lang],
     chapters: dedupedChapters,
   };
 }
@@ -664,8 +741,24 @@ export async function extractGenericChapterImages(rawUrl: string): Promise<strin
   const seen = new Set<string>();
   const images: string[] = [];
 
-  $('img').each((_, el) => {
+  // Scope to dedicated manga/webtoon reader containers when present so UI icons/placeholders are skipped
+  const readerSelectors = [
+    '#_imageList img',
+    '#readerarea img',
+    '#Baca_Komik img',
+    '.reading-content img',
+    '.container-chapter-reader img',
+    '.page-break img',
+    '.chapter-content img',
+    '.viewer-cnt img',
+  ];
+
+  const matchedSelector = readerSelectors.find((sel) => $(sel).length > 0);
+  const targetImgs = $(matchedSelector || 'img');
+
+  targetImgs.each((_, el) => {
     const src =
+      $(el).attr('data-url') ||
       $(el).attr('data-src') ||
       $(el).attr('data-lazy-src') ||
       $(el).attr('data-original') ||
@@ -674,7 +767,7 @@ export async function extractGenericChapterImages(rawUrl: string): Promise<strin
 
     const alt = ($(el).attr('alt') || '').toLowerCase();
     const cls = ($(el).attr('class') || '').toLowerCase();
-    if (/avatar|logo|icon|banner|sponsor|ad-|emoji/.test(`${src.toLowerCase()} ${alt} ${cls}`)) {
+    if (PLACEHOLDER_IMG_RE.test(`${src.toLowerCase()} ${alt} ${cls}`)) {
       return;
     }
 

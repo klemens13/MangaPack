@@ -51,6 +51,28 @@ function buildComicInfoXml(meta: {
     .join('\n');
 }
 
+function resolveImageReferer(imgUrl: string, hintUrl?: string): string | undefined {
+  if (hintUrl) {
+    try {
+      const u = new URL(hintUrl);
+      if (u.protocol === 'http:' || u.protocol === 'https:') {
+        return `${u.origin}/`;
+      }
+    } catch {
+      // fall through
+    }
+  }
+  try {
+    const parsed = new URL(imgUrl);
+    if (/(^|\.)pstatic\.net$/i.test(parsed.hostname)) {
+      return 'https://www.webtoons.com/';
+    }
+    return `${parsed.origin}/`;
+  } catch {
+    return undefined;
+  }
+}
+
 async function createServer() {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
@@ -112,9 +134,10 @@ async function createServer() {
         return;
       }
 
+      const refParam = source === 'html' && url ? `&ref=${encodeURIComponent(url)}` : '';
       const pages = rawPages.map((imgUrl, index) => ({
         index: index + 1,
-        url: `/api/proxy-image?url=${encodeURIComponent(imgUrl)}`,
+        url: `/api/proxy-image?url=${encodeURIComponent(imgUrl)}${refParam}`,
         rawUrl: imgUrl,
       }));
 
@@ -128,17 +151,13 @@ async function createServer() {
   app.get('/api/proxy-image', async (req, res) => {
     try {
       const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
+      const rawRef = typeof req.query.ref === 'string' ? req.query.ref : undefined;
       if (!rawUrl) {
         res.status(400).send('Missing image URL.');
         return;
       }
 
-      let referer: string | undefined;
-      try {
-        referer = new URL(rawUrl).origin + '/';
-      } catch {
-        // handled by safeFetch
-      }
+      const referer = resolveImageReferer(rawUrl, rawRef);
 
       const fetched = await safeFetch(rawUrl, {
         allowedContentTypes: ['image/'],
@@ -205,12 +224,12 @@ async function createServer() {
           const fetched = await Promise.all(
             slice.map(async (imgUrl, localIdx) => {
               try {
-                const origin = new URL(imgUrl).origin + '/';
+                const referer = resolveImageReferer(imgUrl, ch.url);
                 const img = await safeFetch(imgUrl, {
                   allowedContentTypes: ['image/'],
                   maxBytes: 12 * 1024 * 1024,
                   timeoutMs: 15_000,
-                  headers: { Referer: origin },
+                  headers: referer ? { Referer: referer } : undefined,
                 });
                 const ext = guessImageExtension(img.contentType, imgUrl);
                 const pageNum = String(p + localIdx + 1).padStart(3, '0');
