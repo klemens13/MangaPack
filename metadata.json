@@ -1,0 +1,6 @@
+{
+  "name": "MangaPack — Unlimited Manga & CBZ Downloader",
+  "description": "Free, unlimited manga, manhwa, and webtoon CBZ downloader and local archive packer. No account, no daily limits, and no subscription.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

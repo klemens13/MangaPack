@@ -1,0 +1,437 @@
+import * as cheerio from 'cheerio';
+import { safeFetch } from './safeFetch.ts';
+
+export interface ParsedChapter {
+  id: string;
+  number: string;
+  numericOrder: number;
+  title: string;
+  volume?: string;
+  language: string;
+  group?: string;
+  pageCount: number;
+  publishedAt?: string;
+  url: string;
+  source: 'mangadex' | 'html' | 'sample';
+  externalUrl?: string;
+}
+
+export interface ParsedSeries {
+  id: string;
+  title: string;
+  author: string;
+  description: string;
+  status: string;
+  year?: number | null;
+  tags: string[];
+  coverUrl: string | null;
+  sourceUrl: string;
+  source: 'mangadex' | 'html' | 'sample';
+  languages: string[];
+  chapters: ParsedChapter[];
+}
+
+export interface SearchResult {
+  id: string;
+  title: string;
+  author: string;
+  description: string;
+  status: string;
+  year: number | null;
+  tags: string[];
+  coverUrl: string | null;
+  sourceUrl: string;
+  latestChapter: string | null;
+}
+
+const MANGADEX_API = 'https://api.mangadex.org';
+const MANGADEX_UPLOADS = 'https://uploads.mangadex.org';
+
+export function extractMangaDexId(rawUrl: string): string | null {
+  try {
+    const u = new URL(rawUrl.trim());
+    if (!/(^|\.)mangadex\.org$/i.test(u.hostname)) return null;
+    const match = u.pathname.match(/\/(?:title|manga)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i);
+    return match ? match[1].toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+function pickLocalizedText(map: Record<string, string> | undefined, fallback = ''): string {
+  if (!map) return fallback;
+  return map.en || map['en-us'] || map['ja-ro'] || map.ja || Object.values(map)[0] || fallback;
+}
+
+function parseChapterNumber(raw: string | null | undefined, index: number): number {
+  if (!raw) return index + 1;
+  const n = Number.parseFloat(String(raw).replace(/[^0-9.]/g, ''));
+  return Number.isFinite(n) ? n : index + 1;
+}
+
+function proxyImageUrl(rawUrl: string | null): string | null {
+  if (!rawUrl) return null;
+  return `/api/proxy-image?url=${encodeURIComponent(rawUrl)}`;
+}
+
+export async function searchMangaDex(query: string): Promise<SearchResult[]> {
+  const trimmed = query.trim();
+  if (!trimmed) {
+    throw new Error('Enter a manga or manhwa title to search.');
+  }
+
+  const endpoint =
+    `${MANGADEX_API}/manga?title=${encodeURIComponent(trimmed)}` +
+    `&limit=16&includes[]=cover_art&includes[]=author&order[relevance]=desc&contentRating[]=safe&contentRating[]=suggestive`;
+
+  const res = await safeFetch(endpoint, {
+    allowedContentTypes: ['application/json'],
+    maxBytes: 4 * 1024 * 1024,
+  });
+
+  const payload = JSON.parse(res.buffer.toString('utf8')) as {
+    data?: Array<{
+      id: string;
+      attributes: {
+        title: Record<string, string>;
+        description: Record<string, string>;
+        status: string;
+        year: number | null;
+        lastChapter: string | null;
+        tags?: Array<{ attributes?: { name?: Record<string, string> } }>;
+      };
+      relationships?: Array<{ type: string; attributes?: { fileName?: string; name?: string } }>;
+    }>;
+  };
+
+  return (payload.data || []).map((item) => {
+    const coverRel = item.relationships?.find((r) => r.type === 'cover_art');
+    const authorRel = item.relationships?.find((r) => r.type === 'author');
+    const coverFile = coverRel?.attributes?.fileName;
+    const rawCover = coverFile ? `${MANGADEX_UPLOADS}/covers/${item.id}/${coverFile}.256.jpg` : null;
+
+    return {
+      id: item.id,
+      title: pickLocalizedText(item.attributes.title, 'Untitled Series'),
+      author: authorRel?.attributes?.name || 'Unknown Author',
+      description: pickLocalizedText(item.attributes.description, '').slice(0, 260),
+      status: item.attributes.status || 'ongoing',
+      year: item.attributes.year ?? null,
+      tags: (item.attributes.tags || [])
+        .map((t) => pickLocalizedText(t.attributes?.name, ''))
+        .filter(Boolean)
+        .slice(0, 4),
+      coverUrl: proxyImageUrl(rawCover),
+      sourceUrl: `https://mangadex.org/title/${item.id}`,
+      latestChapter: item.attributes.lastChapter || null,
+    };
+  });
+}
+
+export async function parseMangaDexSeries(mangaId: string, preferredLang = ''): Promise<ParsedSeries> {
+  const detailUrl = `${MANGADEX_API}/manga/${mangaId}?includes[]=cover_art&includes[]=author&includes[]=artist`;
+  const detailRes = await safeFetch(detailUrl, {
+    allowedContentTypes: ['application/json'],
+    maxBytes: 4 * 1024 * 1024,
+  });
+  const detailJson = JSON.parse(detailRes.buffer.toString('utf8')) as {
+    data?: {
+      id: string;
+      attributes: {
+        title: Record<string, string>;
+        description: Record<string, string>;
+        status: string;
+        year: number | null;
+        tags?: Array<{ attributes?: { name?: Record<string, string> } }>;
+      };
+      relationships?: Array<{ type: string; attributes?: { fileName?: string; name?: string } }>;
+    };
+  };
+
+  if (!detailJson.data) {
+    throw new Error('Series not found on MangaDex.');
+  }
+
+  const manga = detailJson.data;
+  const coverRel = manga.relationships?.find((r) => r.type === 'cover_art');
+  const authorRel = manga.relationships?.find((r) => r.type === 'author');
+  const artistRel = manga.relationships?.find((r) => r.type === 'artist');
+  const coverFile = coverRel?.attributes?.fileName;
+  const rawCover = coverFile ? `${MANGADEX_UPLOADS}/covers/${manga.id}/${coverFile}.512.jpg` : null;
+
+  // Paginate through all available chapters (no artificial cap; safety ceiling of 2500 chapters to avoid infinite loops)
+  const allChapters: ParsedChapter[] = [];
+  const limit = 100;
+  let offset = 0;
+  let total = Infinity;
+  const maxPages = 25;
+
+  for (let page = 0; page < maxPages && offset < total; page++) {
+    const langQuery = preferredLang ? `&translatedLanguage[]=${encodeURIComponent(preferredLang)}` : '';
+    const feedUrl =
+      `${MANGADEX_API}/manga/${manga.id}/feed?limit=${limit}&offset=${offset}` +
+      `&order[chapter]=asc&includes[]=scanlation_group` +
+      `&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica${langQuery}`;
+
+    const feedRes = await safeFetch(feedUrl, {
+      allowedContentTypes: ['application/json'],
+      maxBytes: 6 * 1024 * 1024,
+    });
+    const feedJson = JSON.parse(feedRes.buffer.toString('utf8')) as {
+      total?: number;
+      data?: Array<{
+        id: string;
+        attributes: {
+          volume?: string | null;
+          chapter?: string | null;
+          title?: string | null;
+          translatedLanguage?: string;
+          pages?: number;
+          publishAt?: string;
+          externalUrl?: string | null;
+        };
+        relationships?: Array<{ type: string; attributes?: { name?: string } }>;
+      }>;
+    };
+
+    total = typeof feedJson.total === 'number' ? feedJson.total : 0;
+    const rows = feedJson.data || [];
+    if (!rows.length) break;
+
+    for (const ch of rows) {
+      const groupRel = ch.relationships?.find((r) => r.type === 'scanlation_group');
+      const chNum = ch.attributes.chapter ?? '';
+      allChapters.push({
+        id: ch.id,
+        number: chNum || String(allChapters.length + 1),
+        numericOrder: parseChapterNumber(chNum, allChapters.length),
+        title: ch.attributes.title || '',
+        volume: ch.attributes.volume || undefined,
+        language: ch.attributes.translatedLanguage || 'en',
+        group: groupRel?.attributes?.name || undefined,
+        pageCount: ch.attributes.pages ?? 0,
+        publishedAt: ch.attributes.publishAt ? ch.attributes.publishAt.slice(0, 10) : undefined,
+        url: `https://mangadex.org/chapter/${ch.id}`,
+        source: 'mangadex',
+        externalUrl: ch.attributes.externalUrl || undefined,
+      });
+    }
+
+    offset += rows.length;
+  }
+
+  // Filter out external-only licensed links without hosted pages if hosted version exists, keeping label info
+  const usableChapters = allChapters.filter((ch) => ch.pageCount > 0 || !ch.externalUrl);
+  const languages = Array.from(new Set(usableChapters.map((c) => c.language))).sort();
+
+  const author = authorRel?.attributes?.name || artistRel?.attributes?.name || 'Unknown Author';
+
+  return {
+    id: manga.id,
+    title: pickLocalizedText(manga.attributes.title, 'Untitled Series'),
+    author,
+    description: pickLocalizedText(manga.attributes.description, 'No synopsis provided.'),
+    status: manga.attributes.status || 'ongoing',
+    year: manga.attributes.year ?? null,
+    tags: (manga.attributes.tags || [])
+      .map((t) => pickLocalizedText(t.attributes?.name, ''))
+      .filter(Boolean)
+      .slice(0, 6),
+    coverUrl: proxyImageUrl(rawCover),
+    sourceUrl: `https://mangadex.org/title/${manga.id}`,
+    source: 'mangadex',
+    languages,
+    chapters: usableChapters.sort((a, b) => a.numericOrder - b.numericOrder),
+  };
+}
+
+export async function fetchMangaDexChapterPages(
+  chapterId: string,
+  quality: 'data' | 'dataSaver' = 'data'
+): Promise<string[]> {
+  if (!/^[0-9a-f-]{36}$/i.test(chapterId)) {
+    throw new Error('Invalid MangaDex chapter ID.');
+  }
+
+  const res = await safeFetch(`${MANGADEX_API}/at-home/server/${chapterId}`, {
+    allowedContentTypes: ['application/json'],
+    maxBytes: 2 * 1024 * 1024,
+  });
+
+  const payload = JSON.parse(res.buffer.toString('utf8')) as {
+    baseUrl?: string;
+    chapter?: {
+      hash?: string;
+      data?: string[];
+      dataSaver?: string[];
+    };
+  };
+
+  const baseUrl = payload.baseUrl;
+  const hash = payload.chapter?.hash;
+  const files = quality === 'dataSaver' ? payload.chapter?.dataSaver : payload.chapter?.data;
+
+  if (!baseUrl || !hash || !files?.length) {
+    throw new Error('No page images were returned for this chapter.');
+  }
+
+  const folder = quality === 'dataSaver' ? 'data-saver' : 'data';
+  return files.map((file) => `${baseUrl}/${folder}/${hash}/${file}`);
+}
+
+export async function parseGenericHtmlSeries(rawUrl: string): Promise<ParsedSeries> {
+  const res = await safeFetch(rawUrl, {
+    allowedContentTypes: ['text/html', 'application/xhtml+xml'],
+    maxBytes: 6 * 1024 * 1024,
+    headers: {
+      Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+    },
+  });
+
+  const html = res.buffer.toString('utf8');
+  const $ = cheerio.load(html);
+  const pageUrl = new URL(res.finalUrl);
+
+  const rawTitle =
+    $('meta[property="og:title"]').attr('content') ||
+    $('h1').first().text() ||
+    $('title').text() ||
+    pageUrl.hostname;
+  const title = rawTitle.replace(/\s+/g, ' ').replace(/\s*[-|–]\s*[^-|–]+$/, '').trim() || rawTitle.trim();
+
+  const description = (
+    $('meta[property="og:description"]').attr('content') ||
+    $('meta[name="description"]').attr('content') ||
+    'Parsed directly from the provided public series page.'
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 420);
+
+  const rawCover =
+    $('meta[property="og:image"]').attr('content') ||
+    $('img[class*="cover"], img[alt*="cover" i]').first().attr('src') ||
+    null;
+
+  let resolvedCover: string | null = null;
+  if (rawCover) {
+    try {
+      const u = new URL(rawCover, pageUrl.toString());
+      if (u.protocol === 'http:' || u.protocol === 'https:') {
+        resolvedCover = proxyImageUrl(u.toString());
+      }
+    } catch {
+      resolvedCover = null;
+    }
+  }
+
+  // Extract chapter links
+  const seenUrls = new Set<string>();
+  const chapters: ParsedChapter[] = [];
+  const chapterPattern = /(?:chapter|chap|ch|episode|ep)[\s._\-/]*(\d+(?:\.\d+)?)/i;
+
+  $('a[href]').each((_, el) => {
+    const href = $(el).attr('href');
+    if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+
+    let absUrl: URL;
+    try {
+      absUrl = new URL(href, pageUrl.toString());
+    } catch {
+      return;
+    }
+    if (absUrl.protocol !== 'http:' && absUrl.protocol !== 'https:') return;
+
+    const normalized = absUrl.toString().split('#')[0];
+    if (seenUrls.has(normalized) || normalized === pageUrl.toString().split('#')[0]) return;
+
+    const linkText = $(el).text().replace(/\s+/g, ' ').trim();
+    const combined = `${linkText} ${absUrl.pathname}`;
+    const match = combined.match(chapterPattern);
+    if (!match) return;
+
+    // Avoid navigation links like "latest chapter" with no number
+    const numStr = match[1];
+    const numVal = Number.parseFloat(numStr);
+    if (!Number.isFinite(numVal)) return;
+
+    seenUrls.add(normalized);
+    chapters.push({
+      id: `html-${chapters.length + 1}-${numStr}`,
+      number: numStr,
+      numericOrder: numVal,
+      title: linkText.length > 0 && linkText.length <= 90 ? linkText : `Chapter ${numStr}`,
+      language: 'en',
+      pageCount: 0,
+      url: normalized,
+      source: 'html',
+    });
+  });
+
+  if (!chapters.length) {
+    throw new Error(
+      'No chapter links were detected on that page. Sites that require JavaScript, logins, or bot protection cannot be parsed directly — try searching on MangaDex or packing local files.'
+    );
+  }
+
+  chapters.sort((a, b) => a.numericOrder - b.numericOrder);
+
+  return {
+    id: `html-${Buffer.from(pageUrl.toString()).toString('base64url').slice(0, 16)}`,
+    title,
+    author: pageUrl.hostname,
+    description,
+    status: 'parsed',
+    year: null,
+    tags: [pageUrl.hostname],
+    coverUrl: resolvedCover,
+    sourceUrl: res.finalUrl,
+    source: 'html',
+    languages: ['en'],
+    chapters,
+  };
+}
+
+export async function extractGenericChapterImages(rawUrl: string): Promise<string[]> {
+  const res = await safeFetch(rawUrl, {
+    allowedContentTypes: ['text/html', 'application/xhtml+xml'],
+    maxBytes: 6 * 1024 * 1024,
+  });
+
+  const $ = cheerio.load(res.buffer.toString('utf8'));
+  const baseUrl = new URL(res.finalUrl);
+  const seen = new Set<string>();
+  const images: string[] = [];
+
+  $('img').each((_, el) => {
+    const src =
+      $(el).attr('data-src') ||
+      $(el).attr('data-lazy-src') ||
+      $(el).attr('data-original') ||
+      $(el).attr('src');
+    if (!src || src.startsWith('data:')) return;
+
+    const alt = ($(el).attr('alt') || '').toLowerCase();
+    const cls = ($(el).attr('class') || '').toLowerCase();
+    if (/avatar|logo|icon|banner|sponsor|ad-|emoji/.test(`${src.toLowerCase()} ${alt} ${cls}`)) {
+      return;
+    }
+
+    try {
+      const abs = new URL(src, baseUrl.toString());
+      if (abs.protocol !== 'http:' && abs.protocol !== 'https:') return;
+      const key = abs.toString();
+      if (seen.has(key)) return;
+      seen.add(key);
+      images.push(key);
+    } catch {
+      // ignore invalid src
+    }
+  });
+
+  if (!images.length) {
+    throw new Error('No direct manga page images were found on this chapter URL.');
+  }
+
+  return images;
+}
