@@ -5,6 +5,13 @@
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-obsidian: #050507;
+  --color-onyx: #0a0a0f;
+  --color-velvet: #0f0f16;
+  --color-champagne: #d4af63;
+  --color-champagne-light: #e5c782;
+  --color-garnet: #a61c2e;
+  --color-garnet-dark: #8a1525;
 }
 
 @layer base {
@@ -15,6 +22,21 @@
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
+  }
+
+  .dark ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .dark ::-webkit-scrollbar-track {
+    background: #07070a;
+  }
+  .dark ::-webkit-scrollbar-thumb {
+    background: rgba(212, 175, 99, 0.22);
+    border-radius: 9999px;
+  }
+  .dark ::-webkit-scrollbar-thumb:hover {
+    background: rgba(212, 175, 99, 0.42);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -37,13 +59,28 @@
   text-wrap: balance;
 }
 
-/* Subtle halftone ink grain for hero backdrop */
+/* Luxury obsidian ambient spotlight + delicate champagne micro-grid */
 .ink-grid {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background-image:
+    radial-gradient(ellipse 75% 55% at 22% 0%, rgba(212, 175, 99, 0.08), transparent 62%),
+    radial-gradient(ellipse 55% 45% at 88% 12%, rgba(166, 28, 46, 0.075), transparent 65%),
+    radial-gradient(rgba(212, 175, 99, 0.065) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px;
 }
 
 :root:not(.dark) .ink-grid {
-  background-image: radial-gradient(rgba(9, 9, 11, 0.055) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background-image:
+    radial-gradient(ellipse 70% 50% at 20% 0%, rgba(180, 140, 62, 0.08), transparent 65%),
+    radial-gradient(rgba(15, 15, 22, 0.05) 1px, transparent 1px);
+  background-size: 100% 100%, 28px 28px;
+}
+
+.luxury-card {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.05),
+    0 20px 50px -28px rgba(0, 0, 0, 0.85);
+}
+
+:root:not(.dark) .luxury-card {
+  box-shadow: 0 12px 32px -20px rgba(15, 15, 22, 0.14);
 }

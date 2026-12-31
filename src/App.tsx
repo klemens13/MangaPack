@@ -465,7 +465,7 @@ export default function App() {
   const isExporting = activeJobsCount > 0;
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-[#09090b] dark:text-[#fafafa]">
+    <div className="min-h-screen bg-[#f8f7f4] text-zinc-900 dark:bg-[#050507] dark:text-[#f5f1e8]">
       <Header
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}

@@ -69,7 +69,7 @@ export function LocalPackerPanel({
   const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] p-4" noValidate>
+    <form onSubmit={handleSubmit} className="luxury-card space-y-3 rounded-2xl border border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-[#0d0d13] p-4" noValidate>
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -77,17 +77,17 @@ export function LocalPackerPanel({
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
-        className={`flex flex-col items-center justify-center rounded-lg border border-dashed px-4 py-4 text-center transition-colors ${
+        className={`flex flex-col items-center justify-center rounded-xl border border-dashed px-4 py-4 text-center transition-colors ${
           dragging
-            ? 'border-[#ffc700] bg-amber-500/10'
-            : 'border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-[#09090b]'
+            ? 'border-[#d4af63] bg-[#d4af63]/10'
+            : 'border-zinc-300 dark:border-white/[0.12] bg-zinc-50 dark:bg-[#060609]'
         }`}
       >
-        <Upload className="h-5 w-5 text-zinc-500 dark:text-zinc-400 mb-1.5" />
-        <p className="text-sm font-medium text-zinc-900 dark:text-[#f3efe6]">
+        <Upload className="h-5 w-5 text-zinc-500 dark:text-[#d4af63]/80 mb-1.5" />
+        <p className="text-sm font-medium text-zinc-900 dark:text-[#f5f1e8]">
           Drop manga page images here
         </p>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 mb-2.5">
+        <p className="text-xs text-zinc-500 dark:text-[#969087] mt-0.5 mb-2.5">
           JPG, PNG, WebP, GIF, or AVIF — packed locally in your browser with no file limit.
         </p>
         <input
@@ -107,7 +107,7 @@ export function LocalPackerPanel({
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="inline-flex h-9 items-center gap-2 rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-4 text-xs font-semibold text-zinc-900 dark:text-[#f3efe6] hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+          className="inline-flex h-9 items-center gap-2 rounded-lg border border-zinc-300 dark:border-[#d4af63]/30 bg-white dark:bg-[#d4af63]/10 px-4 text-xs font-semibold text-zinc-900 dark:text-[#e5c782] hover:bg-zinc-100 dark:hover:bg-[#d4af63]/20 transition-colors cursor-pointer"
         >
           Choose Images
         </button>
@@ -115,7 +115,7 @@ export function LocalPackerPanel({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label htmlFor="local-series-title" className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+          <label htmlFor="local-series-title" className="block text-xs font-medium text-zinc-600 dark:text-[#a8a298] mb-1">
             Series title
           </label>
           <input
@@ -123,12 +123,12 @@ export function LocalPackerPanel({
             type="text"
             value={seriesTitle}
             onChange={(e) => setSeriesTitle(e.target.value)}
-            className="h-10 w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-[#09090b] px-3 text-sm text-zinc-950 dark:text-[#fafafa] focus:border-[#ffc700] focus:outline-none"
+            className="h-10 w-full rounded-lg border border-zinc-300 dark:border-white/[0.12] bg-zinc-50 dark:bg-[#060609] px-3 text-sm text-zinc-950 dark:text-[#f5f1e8] focus:border-[#d4af63] focus:outline-none"
           />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor="local-chapter-num" className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+            <label htmlFor="local-chapter-num" className="block text-xs font-medium text-zinc-600 dark:text-[#a8a298] mb-1">
               Chapter #
             </label>
             <input
@@ -136,18 +136,18 @@ export function LocalPackerPanel({
               type="text"
               value={chapterNumber}
               onChange={(e) => setChapterNumber(e.target.value)}
-              className="h-10 w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-[#09090b] px-3 text-sm font-mono tabular-nums text-zinc-950 dark:text-[#fafafa] focus:border-[#ffc700] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-zinc-300 dark:border-white/[0.12] bg-zinc-50 dark:bg-[#060609] px-3 text-sm font-mono tabular-nums text-zinc-950 dark:text-[#f5f1e8] focus:border-[#d4af63] focus:outline-none"
             />
           </div>
           <div>
-            <label htmlFor="local-format" className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+            <label htmlFor="local-format" className="block text-xs font-medium text-zinc-600 dark:text-[#a8a298] mb-1">
               Format
             </label>
             <select
               id="local-format"
               value={format}
               onChange={(e) => setFormat(e.target.value as ExportFormat)}
-              className="h-10 w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-[#09090b] px-3 text-sm text-zinc-950 dark:text-[#fafafa] focus:border-[#ffc700] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-zinc-300 dark:border-white/[0.12] bg-zinc-50 dark:bg-[#060609] px-3 text-sm text-zinc-950 dark:text-[#f5f1e8] focus:border-[#d4af63] focus:outline-none"
             >
               <option value="cbz">CBZ</option>
               <option value="zip">ZIP</option>
@@ -155,7 +155,7 @@ export function LocalPackerPanel({
           </div>
         </div>
         <div>
-          <label htmlFor="local-chapter-title" className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+          <label htmlFor="local-chapter-title" className="block text-xs font-medium text-zinc-600 dark:text-[#a8a298] mb-1">
             Chapter title (optional)
           </label>
           <input
@@ -164,11 +164,11 @@ export function LocalPackerPanel({
             value={chapterTitle}
             onChange={(e) => setChapterTitle(e.target.value)}
             placeholder="e.g. Opening Act"
-            className="h-10 w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-[#09090b] px-3 text-sm text-zinc-950 dark:text-[#fafafa] placeholder:text-zinc-500 focus:border-[#ffc700] focus:outline-none"
+            className="h-10 w-full rounded-lg border border-zinc-300 dark:border-white/[0.12] bg-zinc-50 dark:bg-[#060609] px-3 text-sm text-zinc-950 dark:text-[#f5f1e8] placeholder:text-zinc-500 focus:border-[#d4af63] focus:outline-none"
           />
         </div>
         <div>
-          <label htmlFor="local-author" className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+          <label htmlFor="local-author" className="block text-xs font-medium text-zinc-600 dark:text-[#a8a298] mb-1">
             Author (optional)
           </label>
           <input
@@ -177,14 +177,14 @@ export function LocalPackerPanel({
             value={author}
             onChange={(e) => setAuthor(e.target.value)}
             placeholder="Writer or artist"
-            className="h-10 w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-[#09090b] px-3 text-sm text-zinc-950 dark:text-[#fafafa] placeholder:text-zinc-500 focus:border-[#ffc700] focus:outline-none"
+            className="h-10 w-full rounded-lg border border-zinc-300 dark:border-white/[0.12] bg-zinc-50 dark:bg-[#060609] px-3 text-sm text-zinc-950 dark:text-[#f5f1e8] placeholder:text-zinc-500 focus:border-[#d4af63] focus:outline-none"
           />
         </div>
       </div>
 
       {files.length > 0 && (
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+          <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-[#969087] tabular-nums">
             <span>
               {files.length} {files.length === 1 ? 'page' : 'pages'} · {formatBytes(totalBytes)}
             </span>
@@ -196,7 +196,7 @@ export function LocalPackerPanel({
               Clear list
             </button>
           </div>
-          <ul className="max-h-48 overflow-y-auto divide-y divide-zinc-200 dark:divide-zinc-800 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#09090b]">
+          <ul className="max-h-48 overflow-y-auto divide-y divide-zinc-200 dark:divide-white/[0.06] rounded-lg border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-[#060609]">
             {files.map((item, idx) => (
               <li key={item.id} className="flex items-center gap-3 px-3 py-2 text-xs">
                 <span className="w-7 font-mono text-zinc-500 tabular-nums">{String(idx + 1).padStart(2, '0')}</span>
@@ -251,7 +251,7 @@ export function LocalPackerPanel({
         <button
           type="submit"
           disabled={isPacking}
-          className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#d62828] px-5 text-sm font-semibold text-white hover:bg-[#b91c1c] disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
+          className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#a61c2e] ring-1 ring-[#d4af63]/30 px-5 text-sm font-semibold text-[#fdfaf3] hover:bg-[#8a1525] disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
         >
           {isPacking ? (
             <>

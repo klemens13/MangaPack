@@ -34,13 +34,13 @@ export function LandingSections({ onJumpToLocal, onJumpToSample }: LandingSectio
   return (
     <>
       {/* Compatible Manga Reader Apps */}
-      <section id="readers" className="border-b border-zinc-200 dark:border-zinc-800/80 py-16 sm:py-20">
+      <section id="readers" className="border-b border-zinc-200 dark:border-white/[0.08] py-16 sm:py-20 bg-[#f8f7f4] dark:bg-[#050507]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="max-w-2xl space-y-2">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-[#f3efe6] text-balance">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-[#f5f1e8] text-balance">
               Best Free Manga Reader Apps
             </h2>
-            <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400">
+            <p className="text-sm sm:text-base text-zinc-600 dark:text-[#a8a298]">
               Export standard CBZ archives with embedded ComicInfo.xml and open them offline on any phone, tablet, or desktop.
             </p>
           </div>
@@ -52,32 +52,32 @@ export function LandingSections({ onJumpToLocal, onJumpToSample }: LandingSectio
                 href={app.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex flex-col justify-between rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] p-5 hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors"
+                className="luxury-card group flex flex-col justify-between rounded-2xl border border-zinc-200/90 dark:border-white/[0.08] bg-white dark:bg-[#0d0d13] p-5 hover:border-zinc-400 dark:hover:border-[#d4af63]/35 transition-colors"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <span
                         aria-hidden="true"
-                        className="flex h-10 w-10 items-center justify-center rounded-lg font-display text-sm font-bold text-white"
+                        className="flex h-10 w-10 items-center justify-center rounded-lg font-display text-sm font-bold text-white ring-1 ring-white/10"
                         style={{ backgroundColor: app.accent }}
                       >
                         {app.glyph}
                       </span>
                       <div>
-                        <h3 className="font-display text-base font-bold text-zinc-950 dark:text-[#f3efe6]">
+                        <h3 className="font-display text-base font-bold text-zinc-950 dark:text-[#f5f1e8]">
                           {app.name}
                         </h3>
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400">{app.platform}</p>
+                        <p className="text-xs text-zinc-500 dark:text-[#969087]">{app.platform}</p>
                       </div>
                     </div>
-                    <ExternalLink className="h-4 w-4 text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors" />
+                    <ExternalLink className="h-4 w-4 text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-[#d4af63] transition-colors" />
                   </div>
-                  <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  <p className="text-sm leading-relaxed text-zinc-600 dark:text-[#b2aca2]">
                     {app.description}
                   </p>
                 </div>
-                <p className="mt-4 pt-3 border-t border-zinc-200/70 dark:border-zinc-800 font-mono text-xs text-zinc-500">
+                <p className="mt-4 pt-3 border-t border-zinc-200/70 dark:border-white/[0.07] font-mono text-xs text-zinc-500 dark:text-[#847e75]">
                   {app.formats}
                 </p>
               </a>
@@ -87,44 +87,44 @@ export function LandingSections({ onJumpToLocal, onJumpToSample }: LandingSectio
       </section>
 
       {/* How It Works */}
-      <section id="how-it-works" className="border-b border-zinc-200 dark:border-zinc-800/80 py-16 sm:py-20 bg-zinc-100/50 dark:bg-[#0d0d10]">
+      <section id="how-it-works" className="border-b border-zinc-200 dark:border-white/[0.08] py-16 sm:py-20 bg-[#f1efe9] dark:bg-[#08080c]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="max-w-2xl space-y-2">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-[#f3efe6]">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-[#f5f1e8]">
               How It Works
             </h2>
-            <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400">
+            <p className="text-sm sm:text-base text-zinc-600 dark:text-[#a8a298]">
               Go from a series URL or folder of images to a clean offline archive in three direct steps.
             </p>
           </div>
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] p-6 space-y-3">
-              <span className="font-mono text-xs font-semibold text-amber-700 dark:text-[#ffc700]">01</span>
-              <h3 className="font-display text-lg font-bold text-zinc-950 dark:text-[#f3efe6]">
+            <div className="luxury-card rounded-2xl border border-zinc-200/90 dark:border-white/[0.08] bg-white dark:bg-[#0d0d13] p-6 space-y-3">
+              <span className="font-mono text-xs font-semibold text-[#7c5f1f] dark:text-[#d4af63]">01</span>
+              <h3 className="font-display text-lg font-bold text-zinc-950 dark:text-[#f5f1e8]">
                 Paste URL or Drop Pages
               </h3>
-              <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+              <p className="text-sm leading-relaxed text-zinc-600 dark:text-[#b2aca2]">
                 Paste a MangaDex link, search by title, load a public HTML series page, or drop your own images in Local Files mode.
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] p-6 space-y-3">
-              <span className="font-mono text-xs font-semibold text-amber-700 dark:text-[#ffc700]">02</span>
-              <h3 className="font-display text-lg font-bold text-zinc-950 dark:text-[#f3efe6]">
+            <div className="luxury-card rounded-2xl border border-zinc-200/90 dark:border-white/[0.08] bg-white dark:bg-[#0d0d13] p-6 space-y-3">
+              <span className="font-mono text-xs font-semibold text-[#7c5f1f] dark:text-[#d4af63]">02</span>
+              <h3 className="font-display text-lg font-bold text-zinc-950 dark:text-[#f5f1e8]">
                 Pick Any Chapter Range
               </h3>
-              <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+              <p className="text-sm leading-relaxed text-zinc-600 dark:text-[#b2aca2]">
                 Filter by language, preview chapters in the built-in reader, and select 10, 50, or every single chapter at once with zero caps.
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] p-6 space-y-3">
-              <span className="font-mono text-xs font-semibold text-amber-700 dark:text-[#ffc700]">03</span>
-              <h3 className="font-display text-lg font-bold text-zinc-950 dark:text-[#f3efe6]">
+            <div className="luxury-card rounded-2xl border border-zinc-200/90 dark:border-white/[0.08] bg-white dark:bg-[#0d0d13] p-6 space-y-3">
+              <span className="font-mono text-xs font-semibold text-[#7c5f1f] dark:text-[#d4af63]">03</span>
+              <h3 className="font-display text-lg font-bold text-zinc-950 dark:text-[#f5f1e8]">
                 Export Unlimited CBZ
               </h3>
-              <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+              <p className="text-sm leading-relaxed text-zinc-600 dark:text-[#b2aca2]">
                 Download as a single merged CBZ, one file per chapter, or plain ZIP — packaged losslessly with ComicInfo.xml ready for your reader.
               </p>
             </div>
@@ -133,14 +133,14 @@ export function LandingSections({ onJumpToLocal, onJumpToSample }: LandingSectio
       </section>
 
       {/* Powerful Features (Zero Paywall Highlight) */}
-      <section className="border-b border-zinc-200 dark:border-zinc-800/80 py-16 sm:py-20">
+      <section className="border-b border-zinc-200 dark:border-white/[0.08] py-16 sm:py-20 bg-[#f8f7f4] dark:bg-[#050507]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="max-w-2xl space-y-2">
-              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-[#f3efe6]">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-[#f5f1e8]">
                 Built Without Limits or Paywalls
               </h2>
-              <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400">
+              <p className="text-sm sm:text-base text-zinc-600 dark:text-[#a8a298]">
                 Every workflow option is open right away — no tiered ranks, daily cooldowns, or upgrade popups.
               </p>
             </div>
@@ -148,14 +148,14 @@ export function LandingSections({ onJumpToLocal, onJumpToSample }: LandingSectio
               <button
                 type="button"
                 onClick={onJumpToSample}
-                className="h-10 rounded-lg border border-zinc-300 dark:border-zinc-700 px-4 text-xs font-semibold text-zinc-900 dark:text-[#f3efe6] hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer whitespace-nowrap"
+                className="h-10 rounded-lg border border-zinc-300 dark:border-[#d4af63]/30 dark:bg-[#d4af63]/10 px-4 text-xs font-semibold text-zinc-900 dark:text-[#e5c782] hover:bg-zinc-100 dark:hover:bg-[#d4af63]/20 transition-colors cursor-pointer whitespace-nowrap"
               >
                 Load Sample Series
               </button>
               <button
                 type="button"
                 onClick={onJumpToLocal}
-                className="h-10 rounded-lg bg-[#d62828] px-4 text-xs font-semibold text-white hover:bg-[#b91c1c] transition-colors cursor-pointer whitespace-nowrap"
+                className="h-10 rounded-lg bg-[#a61c2e] ring-1 ring-[#d4af63]/30 px-4 text-xs font-semibold text-[#fdfaf3] hover:bg-[#8a1525] transition-colors cursor-pointer whitespace-nowrap"
               >
                 Pack Local Files
               </button>
@@ -199,13 +199,13 @@ export function LandingSections({ onJumpToLocal, onJumpToSample }: LandingSectio
               return (
                 <div
                   key={feat.title}
-                  className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] p-6 space-y-3"
+                  className="luxury-card rounded-2xl border border-zinc-200/90 dark:border-white/[0.08] bg-white dark:bg-[#0d0d13] p-6 space-y-3"
                 >
-                  <Icon className="h-5 w-5 text-[#d62828]" />
-                  <h3 className="font-display text-base font-bold text-zinc-950 dark:text-[#f3efe6]">
+                  <Icon className="h-5 w-5 text-[#a61c2e] dark:text-[#d4af63]" />
+                  <h3 className="font-display text-base font-bold text-zinc-950 dark:text-[#f5f1e8]">
                     {feat.title}
                   </h3>
-                  <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  <p className="text-sm leading-relaxed text-zinc-600 dark:text-[#b2aca2]">
                     {feat.body}
                   </p>
                 </div>
@@ -216,19 +216,19 @@ export function LandingSections({ onJumpToLocal, onJumpToSample }: LandingSectio
       </section>
 
       {/* FAQ Accordion */}
-      <section id="faq" className="border-b border-zinc-200 dark:border-zinc-800/80 py-16 sm:py-20 bg-zinc-100/50 dark:bg-[#0d0d10]">
+      <section id="faq" className="border-b border-zinc-200 dark:border-white/[0.08] py-16 sm:py-20 bg-[#f1efe9] dark:bg-[#08080c]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
             <div className="lg:col-span-4 space-y-3">
-              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-[#f3efe6]">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-[#f5f1e8]">
                 Frequently Asked Questions
               </h2>
-              <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+              <p className="text-sm leading-relaxed text-zinc-600 dark:text-[#a8a298]">
                 Quick answers on unlimited exports, supported sources, local image packing, and offline reader setup.
               </p>
             </div>
 
-            <div className="lg:col-span-8 divide-y divide-zinc-200 dark:divide-zinc-800 border-t border-b border-zinc-200 dark:border-zinc-800">
+            <div className="lg:col-span-8 divide-y divide-zinc-200 dark:divide-white/[0.08] border-t border-b border-zinc-200 dark:border-white/[0.08]">
               {FAQ_ITEMS.map((item) => {
                 const isOpen = openFaq === item.num;
                 return (
@@ -240,21 +240,21 @@ export function LandingSections({ onJumpToLocal, onJumpToSample }: LandingSectio
                       className="flex w-full items-center justify-between gap-4 py-5 text-left cursor-pointer group"
                     >
                       <div className="flex items-baseline gap-4">
-                        <span className="font-mono text-xs text-zinc-400 dark:text-zinc-500 tabular-nums">
+                        <span className="font-mono text-xs text-zinc-400 dark:text-[#d4af63]/70 tabular-nums">
                           {item.num}
                         </span>
-                        <span className="font-display text-base font-semibold text-zinc-950 dark:text-[#f3efe6] group-hover:text-[#d62828] transition-colors">
+                        <span className="font-display text-base font-semibold text-zinc-950 dark:text-[#f5f1e8] group-hover:text-[#a61c2e] dark:group-hover:text-[#e5c782] transition-colors">
                           {item.question}
                         </span>
                       </div>
                       <ChevronDown
                         className={`h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200 ${
-                          isOpen ? 'rotate-180 text-[#d62828]' : ''
+                          isOpen ? 'rotate-180 text-[#a61c2e] dark:text-[#d4af63]' : ''
                         }`}
                       />
                     </button>
                     {isOpen && (
-                      <p className="pb-5 pl-9 max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                      <p className="pb-5 pl-9 max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-[#b2aca2]">
                         {item.answer}
                       </p>
                     )}
@@ -267,13 +267,13 @@ export function LandingSections({ onJumpToLocal, onJumpToSample }: LandingSectio
       </section>
 
       {/* Guides & Format Notes */}
-      <section id="guides" className="border-b border-zinc-200 dark:border-zinc-800/80 py-16 sm:py-20">
+      <section id="guides" className="border-b border-zinc-200 dark:border-white/[0.08] py-16 sm:py-20 bg-[#f8f7f4] dark:bg-[#050507]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="max-w-2xl space-y-2">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-[#f3efe6]">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-[#f5f1e8]">
               Offline Reading Guides
             </h2>
-            <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400">
+            <p className="text-sm sm:text-base text-zinc-600 dark:text-[#a8a298]">
               Short practical notes on setting up CBZ readers, choosing archive formats, and organizing large libraries.
             </p>
           </div>
@@ -282,23 +282,23 @@ export function LandingSections({ onJumpToLocal, onJumpToSample }: LandingSectio
             {GUIDE_ARTICLES.map((article) => (
               <article
                 key={article.id}
-                className="flex flex-col justify-between rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] p-6"
+                className="luxury-card flex flex-col justify-between rounded-2xl border border-zinc-200/90 dark:border-white/[0.08] bg-white dark:bg-[#0d0d13] p-6"
               >
                 <div className="space-y-2.5">
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  <p className="text-xs text-zinc-500 dark:text-[#969087]">
                     {article.category} <span aria-hidden="true">·</span> {article.readTime}
                   </p>
-                  <h3 className="font-display text-lg font-bold text-zinc-950 dark:text-[#f3efe6] leading-snug">
+                  <h3 className="font-display text-lg font-bold text-zinc-950 dark:text-[#f5f1e8] leading-snug">
                     {article.title}
                   </h3>
-                  <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  <p className="text-sm leading-relaxed text-zinc-600 dark:text-[#b2aca2]">
                     {article.excerpt}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setActiveGuide(article)}
-                  className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-amber-700 dark:text-[#ffc700] hover:underline self-start cursor-pointer"
+                  className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#7c5f1f] dark:text-[#d4af63] hover:underline self-start cursor-pointer"
                 >
                   <BookOpen className="h-4 w-4" />
                   Read guide
@@ -309,16 +309,16 @@ export function LandingSections({ onJumpToLocal, onJumpToSample }: LandingSectio
         </div>
       </section>
 
-      {/* Quiet Footer (no pricing/refund/Ko-fi links) */}
-      <footer className="py-12">
+      {/* Quiet Footer */}
+      <footer className="py-12 bg-[#f8f7f4] dark:bg-[#050507]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-12 pb-10 border-b border-zinc-200 dark:border-zinc-800">
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-12 pb-10 border-b border-zinc-200 dark:border-white/[0.08]">
             <div className="md:col-span-6 space-y-3">
               <a
                 href="#downloader"
-                className="font-display text-lg font-extrabold tracking-tight text-zinc-950 dark:text-[#f3efe6]"
+                className="font-display text-lg font-extrabold tracking-tight text-zinc-950 dark:text-[#f5f1e8]"
               >
-                Manga<span className="text-[#d62828]">Pack</span>
+                Manga<span className="text-[#a61c2e] dark:text-[#d4af63]">Pack</span>
               </a>
               <p className="max-w-sm text-sm text-zinc-600 dark:text-zinc-400">
                 Fast, unlimited CBZ &amp; ZIP manga archiver with built-in offline reading and local file packing. No subscriptions, no accounts, no daily caps.
@@ -355,11 +355,11 @@ export function LandingSections({ onJumpToLocal, onJumpToSample }: LandingSectio
           role="dialog"
           aria-modal="true"
           aria-label={activeGuide.title}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-[3px]"
           onClick={() => setActiveGuide(null)}
         >
           <div
-            className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] p-6 sm:p-8 space-y-6"
+            className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl border border-zinc-200 dark:border-[#d4af63]/20 bg-white dark:bg-[#0d0d13] p-6 sm:p-8 space-y-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">

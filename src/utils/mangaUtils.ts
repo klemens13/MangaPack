@@ -256,4 +256,35 @@ export function cleanSynopsisText(raw: string | undefined | null): string {
   return text.slice(0, 2000);
 }
 
+export function dedupeAltTitles(
+  rawList: Array<string | undefined | null>,
+  mainTitle?: string | null,
+  limit = 5
+): string[] {
+  const mainNorm = (mainTitle || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const seen = new Set<string>();
+  const out: string[] = [];
+
+  for (const raw of rawList) {
+    if (!raw) continue;
+    const parts = raw
+      .split(/\s*(?:;|\/|\|)\s*/)
+      .map((s) => s.replace(/\s+/g, ' ').replace(/^[\s\-–—·•,:]+|[\s\-–—·•,:]+$/g, '').trim())
+      .filter(Boolean);
+
+    for (const part of parts) {
+      if (part.length < 2 || part.length > 140) continue;
+      if (/^(?:n\/a|none|unknown|tidak ada|-)$/i.test(part)) continue;
+      const key = part.toLowerCase();
+      if (mainNorm && key === mainNorm) continue;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(part);
+      if (out.length >= limit) return out;
+    }
+  }
+
+  return out;
+}
+
 

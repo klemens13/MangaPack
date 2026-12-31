@@ -48,28 +48,28 @@ export function ReaderModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Reader: ${seriesTitle} Chapter ${chapter.number}`}
-      className="fixed inset-0 z-50 flex flex-col bg-zinc-950/95 text-zinc-100"
+      className="fixed inset-0 z-50 flex flex-col bg-[#040406]/97 text-[#f5f1e8]"
     >
       {/* Top Reader Toolbar */}
-      <div className="flex items-center justify-between gap-4 border-b border-zinc-800 px-4 py-3 sm:px-6">
+      <div className="flex items-center justify-between gap-4 border-b border-white/[0.08] px-4 py-3 sm:px-6 bg-[#07070a]/90 backdrop-blur-md">
         <div className="min-w-0">
-          <p className="truncate font-display text-sm font-bold text-[#f3efe6]">
-            {seriesTitle} <span className="text-zinc-500 font-normal">·</span> Ch. {chapter.number}
+          <p className="truncate font-display text-sm font-bold text-[#f5f1e8]">
+            {seriesTitle} <span className="text-[#d4af63]/60 font-normal">·</span> Ch. {chapter.number}
           </p>
-          <p className="truncate text-xs text-zinc-400 tabular-nums">
+          <p className="truncate text-xs text-[#9c968d] tabular-nums">
             {chapter.title || `Chapter ${chapter.number}`}
             {pages.length > 0 ? ` · Page ${pageIdx + 1} of ${pages.length}` : ''}
           </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="inline-flex items-center rounded-md border border-zinc-800 bg-zinc-900 p-0.5">
+          <div className="inline-flex items-center rounded-lg border border-white/[0.1] bg-[#0e0e14] p-0.5">
             <button
               type="button"
               onClick={() => setReadMode('paged')}
               aria-label="Paged reading mode"
-              className={`inline-flex h-8 items-center gap-1.5 rounded px-2 sm:px-2.5 text-xs font-medium cursor-pointer ${
-                readMode === 'paged' ? 'bg-zinc-700 text-white' : 'text-zinc-400 hover:text-white'
+              className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2 sm:px-2.5 text-xs font-medium cursor-pointer ${
+                readMode === 'paged' ? 'bg-[#1a1a24] text-[#e5c782]' : 'text-[#9c968d] hover:text-[#f5f1e8]'
               }`}
             >
               <BookOpen className="h-3.5 w-3.5" />
@@ -79,8 +79,8 @@ export function ReaderModal({
               type="button"
               onClick={() => setReadMode('webtoon')}
               aria-label="Vertical scroll reading mode"
-              className={`inline-flex h-8 items-center gap-1.5 rounded px-2 sm:px-2.5 text-xs font-medium cursor-pointer ${
-                readMode === 'webtoon' ? 'bg-zinc-700 text-white' : 'text-zinc-400 hover:text-white'
+              className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2 sm:px-2.5 text-xs font-medium cursor-pointer ${
+                readMode === 'webtoon' ? 'bg-[#1a1a24] text-[#e5c782]' : 'text-[#9c968d] hover:text-[#f5f1e8]'
               }`}
             >
               <ScrollText className="h-3.5 w-3.5" />
@@ -91,7 +91,7 @@ export function ReaderModal({
           <button
             type="button"
             onClick={onDownload}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#d62828] px-3 text-xs font-semibold text-white hover:bg-[#b91c1c] cursor-pointer whitespace-nowrap"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#a61c2e] ring-1 ring-[#d4af63]/30 px-3 text-xs font-semibold text-[#fdfaf3] hover:bg-[#8a1525] cursor-pointer whitespace-nowrap"
           >
             <Download className="h-3.5 w-3.5" />
             Save CBZ
@@ -101,7 +101,7 @@ export function ReaderModal({
             type="button"
             onClick={onClose}
             aria-label="Close reader"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-zinc-800 text-zinc-300 hover:bg-zinc-800 cursor-pointer"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.1] text-[#c7c2b8] hover:border-[#d4af63]/40 hover:text-[#f5f1e8] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -111,8 +111,8 @@ export function ReaderModal({
       {/* Content Viewport */}
       <div className="flex-1 overflow-y-auto px-4 py-6">
         {loading && (
-          <div className="flex h-full min-h-[300px] flex-col items-center justify-center gap-3 text-zinc-400">
-            <Loader2 className="h-6 w-6 animate-spin text-[#ffc700]" />
+          <div className="flex h-full min-h-[300px] flex-col items-center justify-center gap-3 text-[#a8a298]">
+            <Loader2 className="h-6 w-6 animate-spin text-[#d4af63]" />
             <p className="text-sm">Loading chapter pages...</p>
           </div>
         )}

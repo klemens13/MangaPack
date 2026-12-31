@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as cheerio from 'cheerio';
 import {
   buildComicInfoXml,
   cleanChapterLabel,
   cleanSeriesTitle,
   cleanSynopsisText,
+  dedupeAltTitles,
   filterChapters,
   formatArchiveFilename,
   formatBytes,
@@ -14,7 +16,11 @@ import {
   selectPresetIds,
   validateSeriesUrlInput,
 } from './mangaUtils';
-import { extractMangaDexId } from '../../server/parsers';
+import {
+  extractAltTitlesFromHtml,
+  extractMangaDexId,
+  extractSynopsisFromHtml,
+} from '../../server/parsers';
 import { isPrivateOrReservedIp, sanitizeFilenameSegment } from '../../server/safeFetch';
 import type { ChapterItem } from '../types/manga';
 
@@ -154,6 +160,48 @@ test('cleanSynopsisText strips heading labels, markdown links, and trailing cred
     'Synopsis: A hero rises from [the abyss](https://example.com).\n\n---\n**Links:** Official'
   );
   assert.equal(cleaned, 'A hero rises from the abyss.');
+});
+
+test('dedupeAltTitles splits delimiters, removes duplicates, and excludes the main title', () => {
+  const alts = dedupeAltTitles(
+    ['Solo Leveling', 'Na Honjaman Level Up / I Level Up Alone; n/a', 'I Level Up Alone', '俺だけレベルアップな件'],
+    'Solo Leveling',
+    5
+  );
+  assert.deepEqual(alts, ['Na Honjaman Level Up', 'I Level Up Alone', '俺だけレベルアップな件']);
+});
+
+test('extractAltTitlesFromHtml and extractSynopsisFromHtml read structured and DOM blocks', () => {
+  const $ = cheerio.load(`
+    <html>
+      <head>
+        <meta name="description" content="Baca komik terbaru gratis online di situs kami." />
+        <script type="application/ld+json">
+          {"@type":"ComicSeries","alternateName":["Chronicle of Dawn","Akatsuki no Kioku"]}
+        </script>
+      </head>
+      <body>
+        <h1 class="entry-title">Dawn Chronicle</h1>
+        <table class="info">
+          <tr><th>Judul Lain</th><td>Kisah Fajar; Chronicle of Dawn</td></tr>
+        </table>
+        <div class="komik_info-description-sinopsis">
+          <p>Seorang pembuat peta muda menemukan pintu kuno di bawah laut.</p>
+          <p>Perjalanannya membuka rahasia kota tenggelam.</p>
+        </div>
+      </body>
+    </html>
+  `);
+
+  assert.deepEqual(extractAltTitlesFromHtml($, 'Dawn Chronicle'), [
+    'Chronicle of Dawn',
+    'Akatsuki no Kioku',
+    'Kisah Fajar',
+  ]);
+  assert.equal(
+    extractSynopsisFromHtml($),
+    'Seorang pembuat peta muda menemukan pintu kuno di bawah laut.\n\nPerjalanannya membuka rahasia kota tenggelam.'
+  );
 });
 
 

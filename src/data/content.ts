@@ -51,6 +51,7 @@ export function buildSampleSeries(): SeriesData {
   return {
     id: 'sample-ashen-horizon',
     title: 'Ashen Horizon',
+    altTitles: ['Haiiro no Chiheisen', 'Cakrawala Kelabu'],
     author: 'Kenji Takahashi (Original Sample)',
     description:
       'A traveler carrying a brass compass lantern crosses a sunken canyon city toward a coastal clockwork archive. Built with bundled original panels so you can test unlimited 120-chapter selection, the offline reader, and real CBZ archive export immediately.',

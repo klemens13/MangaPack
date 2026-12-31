@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 import { safeFetch } from './safeFetch.ts';
-import { cleanSeriesTitle, cleanSynopsisText } from '../src/utils/mangaUtils.ts';
+import { cleanSeriesTitle, cleanSynopsisText, dedupeAltTitles } from '../src/utils/mangaUtils.ts';
 
 export interface ParsedChapter {
   id: string;
@@ -20,6 +20,7 @@ export interface ParsedChapter {
 export interface ParsedSeries {
   id: string;
   title: string;
+  altTitles: string[];
   author: string;
   description: string;
   status: string;
@@ -59,9 +60,48 @@ export function extractMangaDexId(rawUrl: string): string | null {
   }
 }
 
-function pickLocalizedText(map: Record<string, string> | undefined, fallback = ''): string {
+function pickLocalizedText(
+  map: Record<string, string> | undefined,
+  fallback = '',
+  preferredLang = ''
+): string {
   if (!map) return fallback;
-  return map.en || map['en-us'] || map['ja-ro'] || map.ja || Object.values(map)[0] || fallback;
+  if (preferredLang && map[preferredLang]?.trim()) return map[preferredLang];
+  return (
+    map.en ||
+    map['en-us'] ||
+    map.id ||
+    map['ja-ro'] ||
+    map['ko-ro'] ||
+    map.ja ||
+    map.ko ||
+    Object.values(map).find((v) => typeof v === 'string' && v.trim().length > 0) ||
+    fallback
+  );
+}
+
+function extractMangaDexAltTitles(
+  altTitles: Array<Record<string, string>> | undefined,
+  mainTitle: string
+): string[] {
+  if (!Array.isArray(altTitles) || altTitles.length === 0) return [];
+  const langPriority = ['en', 'en-us', 'id', 'ja-ro', 'ko-ro', 'zh-ro', 'ja', 'ko', 'zh', 'zh-hk'];
+  const bucketed: string[] = [];
+
+  for (const lang of langPriority) {
+    for (const entry of altTitles) {
+      if (entry && typeof entry[lang] === 'string' && entry[lang].trim()) {
+        bucketed.push(entry[lang]);
+      }
+    }
+  }
+  for (const entry of altTitles) {
+    if (!entry) continue;
+    for (const val of Object.values(entry)) {
+      if (typeof val === 'string' && val.trim()) bucketed.push(val);
+    }
+  }
+  return dedupeAltTitles(bucketed, mainTitle, 5);
 }
 
 function parseChapterNumber(raw: string | null | undefined, index: number): number {
@@ -140,6 +180,7 @@ export async function parseMangaDexSeries(mangaId: string, preferredLang = ''): 
       id: string;
       attributes: {
         title: Record<string, string>;
+        altTitles?: Array<Record<string, string>>;
         description: Record<string, string>;
         status: string;
         year: number | null;
@@ -227,12 +268,15 @@ export async function parseMangaDexSeries(mangaId: string, preferredLang = ''): 
 
   const author = authorRel?.attributes?.name || artistRel?.attributes?.name || 'Unknown Author';
 
-  const rawTitle = pickLocalizedText(manga.attributes.title, 'Untitled Series');
-  const rawDescription = pickLocalizedText(manga.attributes.description, '');
+  const rawTitle = pickLocalizedText(manga.attributes.title, 'Untitled Series', preferredLang);
+  const cleanTitle = cleanSeriesTitle(rawTitle, rawTitle || 'Untitled Series');
+  const altTitles = extractMangaDexAltTitles(manga.attributes.altTitles, cleanTitle);
+  const rawDescription = pickLocalizedText(manga.attributes.description, '', preferredLang);
 
   return {
     id: manga.id,
-    title: cleanSeriesTitle(rawTitle, rawTitle || 'Untitled Series'),
+    title: cleanTitle,
+    altTitles,
     author,
     description: cleanSynopsisText(rawDescription) || 'No synopsis available on the original page.',
     status: manga.attributes.status || 'ongoing',
@@ -288,7 +332,100 @@ function isSeoBoilerplate(text: string): boolean {
     /(?:online|free|gratis|bahasa\s+indonesia|updated\s+daily|latest\s+chapter|terbaru)/i.test(text);
 }
 
-function extractSynopsisFromHtml($: cheerio.CheerioAPI): string {
+const ALT_LABEL_RE =
+  /^(?:alternative(?:\s+titles?|\s+names?)?|alt\.?\s*titles?|judul\s+(?:lain|alternatif)|nama\s+lain|other\s+names?|also\s+known\s+as|synonym(?:s)?)\s*[:\-–—]?$/i;
+
+export function extractAltTitlesFromHtml($: cheerio.CheerioAPI, mainTitle: string): string[] {
+  const candidates: string[] = [];
+
+  // 1. JSON-LD alternateName
+  const jsonLdScripts = $('script[type="application/ld+json"]');
+  for (let i = 0; i < jsonLdScripts.length; i++) {
+    const rawJson = $(jsonLdScripts[i]).html();
+    if (!rawJson) continue;
+    try {
+      const parsed = JSON.parse(rawJson) as unknown;
+      const queue: unknown[] = [parsed];
+      while (queue.length > 0) {
+        const node = queue.shift();
+        if (!node || typeof node !== 'object') continue;
+        if (Array.isArray(node)) {
+          queue.push(...node);
+          continue;
+        }
+        const rec = node as Record<string, unknown>;
+        if (typeof rec.alternateName === 'string') {
+          candidates.push(rec.alternateName);
+        } else if (Array.isArray(rec.alternateName)) {
+          for (const item of rec.alternateName) {
+            if (typeof item === 'string') candidates.push(item);
+          }
+        }
+        if (rec['@graph']) queue.push(rec['@graph']);
+      }
+    } catch {
+      // ignore malformed JSON-LD
+    }
+  }
+
+  // 2. Common manga/webtoon alternative title selectors
+  const altSelectors = [
+    '.seriestualt',
+    '.alternative',
+    '.alt-title',
+    '.alter',
+    '.wd-full .alternative',
+    '.infox .alter',
+    '.tsinfo .alt',
+    '.other-name',
+    '.sub-title',
+    '[itemprop="alternateName"]',
+    '.komik_info-content-body-title-alt',
+    '.jjudul',
+  ];
+  for (const sel of altSelectors) {
+    $(sel).each((_, el) => {
+      const txt = $(el).text().replace(/\s+/g, ' ').trim();
+      if (txt) {
+        candidates.push(
+          txt.replace(
+            /^(?:alternative(?:\s+titles?|\s+names?)?|alt\.?\s*titles?|judul\s+(?:lain|alternatif)|nama\s+lain|other\s+names?|also\s+known\s+as|synonym(?:s)?)\s*[:\-–—]\s*/i,
+            ''
+          )
+        );
+      }
+    });
+  }
+
+  // 3. Key-value table / definition list / metadata blocks (Madara, Manganelo, Komiku, etc.)
+  $('tr').each((_, tr) => {
+    const label = $(tr).find('th, td.table-label, td:first-child').first().text().replace(/\s+/g, ' ').trim();
+    if (ALT_LABEL_RE.test(label)) {
+      const val = $(tr).find('td').last().text().replace(/\s+/g, ' ').trim();
+      if (val && val !== label) candidates.push(val);
+    }
+  });
+
+  $('.post-content_item, .meta-item, .info-item').each((_, row) => {
+    const heading = $(row).find('.summary-heading, h5, h4, strong, b, span:first-child').first().text().replace(/\s+/g, ' ').trim();
+    if (ALT_LABEL_RE.test(heading)) {
+      const val = $(row).find('.summary-content, .value, div:last-child').last().text().replace(/\s+/g, ' ').trim();
+      if (val && val !== heading) candidates.push(val);
+    }
+  });
+
+  $('dt').each((_, dt) => {
+    const label = $(dt).text().replace(/\s+/g, ' ').trim();
+    if (ALT_LABEL_RE.test(label)) {
+      const val = $(dt).next('dd').text().replace(/\s+/g, ' ').trim();
+      if (val) candidates.push(val);
+    }
+  });
+
+  return dedupeAltTitles(candidates, mainTitle, 5);
+}
+
+export function extractSynopsisFromHtml($: cheerio.CheerioAPI): string {
   // 1. Check JSON-LD structured data description
   const jsonLdScripts = $('script[type="application/ld+json"]');
   for (let i = 0; i < jsonLdScripts.length; i++) {
@@ -318,24 +455,39 @@ function extractSynopsisFromHtml($: cheerio.CheerioAPI): string {
     }
   }
 
-  // 2. Check common manga / webtoon synopsis DOM selectors
+  // 2. Check common manga / manhwa / webtoon / Indonesian synopsis DOM selectors
   const selectors = [
     '[itemprop="description"]',
+    '.komik_info-description-sinopsis',
+    '.sinopsis-komik',
+    '.series-synops',
     '.summary__content',
+    '.seriestuhead .entry-content',
     '.seriestucon .entry-content',
     '.entry-content[itemprop="description"]',
+    '.infox .entry-content',
+    '.bixbox .entry-content',
     '#synopsis',
     '.synopsis',
     '#sinopsis',
     '.sinopsis',
-    '.series-synops',
+    '.synops',
+    '.series-desc',
     '.panel-story-info-description',
     '.story-info-right-extent',
     '.detail_info .summary',
+    '.detail_body .summary',
+    '.summary_detail',
     '.summary_text',
+    'p.summary',
+    '.jdesc',
+    '.desc_text',
     '.desc',
+    '[data-testid="synopsis"]',
     '[class*="synopsis" i]',
+    '[class*="sinopsis" i]',
     '[id*="synopsis" i]',
+    '[id*="sinopsis" i]',
     '[class*="summary" i]',
     '[id*="description" i]',
   ];
@@ -395,7 +547,7 @@ export async function parseGenericHtmlSeries(rawUrl: string): Promise<ParsedSeri
     $('title').text() ||
     pageUrl.hostname;
   const title = cleanSeriesTitle(rawTitle, pageUrl.hostname);
-
+  const altTitles = extractAltTitlesFromHtml($, title);
   const description = extractSynopsisFromHtml($);
 
   const rawCover =
@@ -487,6 +639,7 @@ export async function parseGenericHtmlSeries(rawUrl: string): Promise<ParsedSeri
   return {
     id: `html-${Buffer.from(pageUrl.toString()).toString('base64url').slice(0, 16)}`,
     title,
+    altTitles,
     author: pageUrl.hostname,
     description,
     status: 'parsed',

@@ -21,6 +21,7 @@ export interface ChapterItem {
 export interface SeriesData {
   id: string;
   title: string;
+  altTitles?: string[];
   author: string;
   description: string;
   status: string;
