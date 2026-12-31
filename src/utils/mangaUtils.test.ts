@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildComicInfoXml,
+  cleanChapterLabel,
+  cleanSeriesTitle,
+  cleanSynopsisText,
   filterChapters,
   formatArchiveFilename,
   formatBytes,
@@ -129,3 +132,28 @@ test('extractMangaDexId matches valid MangaDex title URLs only', () => {
   );
   assert.equal(extractMangaDexId('https://example.com/title/a96676e5-8ae2-425e-b549-7f15dd34a6d8'), null);
 });
+
+test('cleanChapterLabel removes relative upload timestamps in English and Indonesian', () => {
+  assert.equal(cleanChapterLabel('Chapter 42 - 3 months ago', '42'), 'Chapter 42');
+  assert.equal(cleanChapterLabel('Chapter 108 5 bulan lalu', '108'), 'Chapter 108');
+  assert.equal(cleanChapterLabel('Ch. 7 · 2 days ago', '7'), 'Ch. 7');
+  assert.equal(cleanChapterLabel('The Lantern Bridge', '1'), 'The Lantern Bridge');
+  assert.equal(cleanChapterLabel('', '9'), 'Chapter 9');
+});
+
+test('cleanSeriesTitle removes SEO prefixes, site suffixes, and labels', () => {
+  assert.equal(cleanSeriesTitle('Read Solo Leveling Manga Online Free - MangaSite'), 'Solo Leveling');
+  assert.equal(cleanSeriesTitle('Baca Komik Lookism Bahasa Indonesia Terbaru - Komiku'), 'Lookism');
+  assert.equal(cleanSeriesTitle('Tower of God | WEBTOON'), 'Tower of God');
+  assert.equal(cleanSeriesTitle('Omniscient Reader [Completed]'), 'Omniscient Reader');
+  assert.equal(cleanSeriesTitle('Ashen Horizon'), 'Ashen Horizon');
+});
+
+test('cleanSynopsisText strips heading labels, markdown links, and trailing credit blocks', () => {
+  const cleaned = cleanSynopsisText(
+    'Synopsis: A hero rises from [the abyss](https://example.com).\n\n---\n**Links:** Official'
+  );
+  assert.equal(cleaned, 'A hero rises from the abyss.');
+});
+
+

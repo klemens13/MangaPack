@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, BookOpen, Download, Eye, Search, X } from 'lucide-react';
 import type { ArchiveMode, ChapterItem, ExportFormat, ImageQuality, SeriesData } from '../types/manga';
-import { filterChapters, selectChapterIdsByRange, selectPresetIds } from '../utils/mangaUtils';
+import {
+  cleanChapterLabel,
+  cleanSeriesTitle,
+  cleanSynopsisText,
+  filterChapters,
+  selectChapterIdsByRange,
+  selectPresetIds,
+} from '../utils/mangaUtils';
 
 interface ChapterWorkspaceProps {
   series: SeriesData;
@@ -35,10 +42,13 @@ export function ChapterWorkspace({
   const [quality, setQuality] = useState<ImageQuality>('data');
 
   useEffect(() => {
-    const first = series.chapters[0]?.number || '1';
-    const last = series.chapters[series.chapters.length - 1]?.number || first;
+    const asc = [...series.chapters].sort((a, b) => a.numericOrder - b.numericOrder);
+    const hasCh1 = asc.some((c) => c.numericOrder === 1);
+    const first = hasCh1 ? '1' : asc[0]?.number || '1';
+    const last = asc[asc.length - 1]?.number || first;
     setFromCh(first);
     setToCh(last);
+    setSort('asc');
     setLanguage('all');
     setSearch('');
   }, [series.id, series.chapters]);
@@ -113,19 +123,9 @@ export function ChapterWorkspace({
 
           <div className="min-w-0 flex-1 space-y-3">
             <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0 space-y-1">
-                <p className="font-mono text-xs text-amber-700 dark:text-[#ffc700] tabular-nums">
-                  {series.source === 'sample'
-                    ? 'Bundled sample archive'
-                    : series.source === 'mangadex'
-                    ? 'MangaDex public API'
-                    : 'Parsed HTML page'}{' '}
-                  <span aria-hidden="true">·</span> {series.chapters.length} chapters detected
-                </p>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-[#f3efe6]">
-                  {series.title}
-                </h2>
-              </div>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-[#f3efe6]">
+                {cleanSeriesTitle(series.title, series.title)}
+              </h2>
               <button
                 type="button"
                 onClick={onCloseSeries}
@@ -136,27 +136,11 @@ export function ChapterWorkspace({
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400">
-              <span>{series.author}</span>
-              <span aria-hidden="true">·</span>
-              <span className="capitalize">{series.status}</span>
-              {series.year && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">{series.year}</span>
-                </>
-              )}
-              {series.tags.length > 0 && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>{series.tags.join(' / ')}</span>
-                </>
-              )}
-            </div>
-
-            <p className="max-w-3xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-400 line-clamp-3">
-              {series.description}
-            </p>
+            {series.description && (
+              <p className="max-w-3xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-400 whitespace-pre-line">
+                {cleanSynopsisText(series.description)}
+              </p>
+            )}
           </div>
         </div>
 
@@ -358,7 +342,6 @@ export function ChapterWorkspace({
                     <th className="px-3 py-2.5">Title</th>
                     <th className="hidden md:table-cell px-3 py-2.5 w-20">Lang</th>
                     <th className="hidden sm:table-cell px-3 py-2.5 w-24 text-right">Pages</th>
-                    <th className="hidden lg:table-cell px-3 py-2.5 w-28 text-right">Date</th>
                     <th className="px-3 py-2.5 w-36 text-right">Actions</th>
                   </tr>
                 </thead>
@@ -388,7 +371,7 @@ export function ChapterWorkspace({
                         </td>
                         <td className="px-3 py-2.5 min-w-0">
                           <div className="truncate max-w-md text-zinc-800 dark:text-zinc-200 text-xs sm:text-sm">
-                            {ch.title || `Chapter ${ch.number}`}
+                            {cleanChapterLabel(ch.title, ch.number)}
                           </div>
                           {ch.group && (
                             <div className="truncate max-w-md text-xs text-zinc-500">
@@ -401,9 +384,6 @@ export function ChapterWorkspace({
                         </td>
                         <td className="hidden sm:table-cell px-3 py-2.5 font-mono text-xs text-zinc-500 text-right tabular-nums">
                           {ch.pageCount > 0 ? ch.pageCount : '—'}
-                        </td>
-                        <td className="hidden lg:table-cell px-3 py-2.5 font-mono text-xs text-zinc-500 text-right tabular-nums">
-                          {ch.publishedAt || '—'}
                         </td>
                         <td className="px-3 py-2.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center justify-end gap-1.5">
@@ -438,7 +418,7 @@ export function ChapterWorkspace({
                   })}
                   {visibleChapters.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="px-4 py-10 text-center text-sm text-zinc-500">
+                      <td colSpan={6} className="px-4 py-10 text-center text-sm text-zinc-500">
                         No chapters match your current filter.
                       </td>
                     </tr>

@@ -173,3 +173,87 @@ export function naturalSortFiles<T extends { name: string }>(items: T[]): T[] {
     a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
   );
 }
+
+const RELATIVE_UPLOAD_TIME_RE =
+  /(?:[\s\-–—·•|,:]+)?\b(?:\d+\s*(?:years?|yrs?|months?|mos?|weeks?|wks?|days?|hours?|hrs?|minutes?|mins?|seconds?|secs?|tahun|bulan|minggu|hari|jam|menit|detik)\s*(?:ago|yang\s+lalu|lalu)|just\s+now|yesterday|today|kemarin|hari\s+ini|baru\s+saja)\b.*$/i;
+
+export function cleanChapterLabel(rawTitle: string | undefined | null, chapterNumber: string): string {
+  const fallback = `Chapter ${chapterNumber}`;
+  if (!rawTitle) return fallback;
+
+  const stripped = rawTitle
+    .replace(/\s+/g, ' ')
+    .replace(RELATIVE_UPLOAD_TIME_RE, '')
+    .replace(/[\s\-–—·•|,:]+$/, '')
+    .trim();
+
+  if (!stripped || /^\d+(?:\.\d+)?$/.test(stripped)) {
+    return fallback;
+  }
+
+  return stripped;
+}
+
+export function cleanSeriesTitle(raw: string | undefined | null, fallback = 'Untitled Series'): string {
+  if (!raw) return fallback;
+
+  let cleaned = raw.replace(/\s+/g, ' ').trim();
+
+  // Strip site suffixes separated by |, —, –, or " - " when the right side looks like a site/mode label
+  const segments = cleaned.split(/\s+(?:\||—|–|-)\s+/);
+  if (segments.length > 1) {
+    cleaned = segments[0].trim();
+  }
+
+  // Strip leading verbs / category prefixes ("Read", "Baca Komik", "Komik", "Manga", "Manhwa", "Webtoon")
+  cleaned = cleaned.replace(
+    /^(?:read|baca)(?:\s+(?:komik|manga|manhwa|manhua|webtoon|comic))?\s+/i,
+    ''
+  );
+  cleaned = cleaned.replace(/^(?:komik|manga|manhwa|manhua|webtoon)\s+(?=[a-z0-9])/i, '');
+
+  // Strip trailing SEO / scan / language / chapter range fluff
+  cleaned = cleaned
+    .replace(
+      /\s*(?:\[[^\]]*(?:end|completed|ongoing|raw|indo|en|english|bahasa|update|color|full)[^\]]*\]|\([^)]*(?:end|completed|ongoing|raw|indo|en|english|bahasa|sub|dub|official|webtoon|manhwa|manga|komik)[^)]*\))+$/i,
+      ''
+    )
+    .replace(/\s+(?:chapter|chap|ch\.?|episode|ep\.?)\s*\d+(?:\s*[-–—to]+\s*\d+)?.*$/i, '')
+    .replace(
+      /\s+(?:manga|manhwa|manhua|webtoon|komik|comic)(?:\s+(?:online|free|gratis|terbaru|lengkap|sub\s+indo|bahasa\s+indonesia|eng\s+sub|english|raw|pdf|cbz))*$/i,
+      ''
+    )
+    .replace(
+      /(?:\s+(?:online\s+free|free\s+online|bahasa\s+indonesia|sub\s+indo|eng\s+sub|english|terbaru|lengkap|gratis|full\s+chapter|all\s+chapters))+$/i,
+      ''
+    )
+    .replace(/[\s\-–—·•|,:]+$/, '')
+    .trim();
+
+  return cleaned || raw.trim() || fallback;
+}
+
+export function cleanSynopsisText(raw: string | undefined | null): string {
+  if (!raw) return '';
+
+  const text = raw
+    // Convert markdown links [text](url) -> text
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '$1')
+    // Remove markdown bold/italic markers
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    // Drop trailing horizontal-rule external links block common on MangaDex
+    .replace(/\n\s*---+\s*[\s\S]*$/m, '')
+    // Normalize whitespace while preserving paragraph breaks
+    .replace(/\r\n/g, '\n')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    // Strip leading heading label like "Synopsis:", "Sinopsis:", "Description:"
+    .replace(/^(?:synopsis|sinopsis|summary|description|ringkasan|cerita)\s*[:\-–—]?\s*/i, '')
+    .trim();
+
+  return text.slice(0, 2000);
+}
+
+

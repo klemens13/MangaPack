@@ -1,5 +1,6 @@
 import * as cheerio from 'cheerio';
 import { safeFetch } from './safeFetch.ts';
+import { cleanSeriesTitle, cleanSynopsisText } from '../src/utils/mangaUtils.ts';
 
 export interface ParsedChapter {
   id: string;
@@ -226,11 +227,14 @@ export async function parseMangaDexSeries(mangaId: string, preferredLang = ''): 
 
   const author = authorRel?.attributes?.name || artistRel?.attributes?.name || 'Unknown Author';
 
+  const rawTitle = pickLocalizedText(manga.attributes.title, 'Untitled Series');
+  const rawDescription = pickLocalizedText(manga.attributes.description, '');
+
   return {
     id: manga.id,
-    title: pickLocalizedText(manga.attributes.title, 'Untitled Series'),
+    title: cleanSeriesTitle(rawTitle, rawTitle || 'Untitled Series'),
     author,
-    description: pickLocalizedText(manga.attributes.description, 'No synopsis provided.'),
+    description: cleanSynopsisText(rawDescription) || 'No synopsis available on the original page.',
     status: manga.attributes.status || 'ongoing',
     year: manga.attributes.year ?? null,
     tags: (manga.attributes.tags || [])
@@ -279,6 +283,98 @@ export async function fetchMangaDexChapterPages(
   return files.map((file) => `${baseUrl}/${folder}/${hash}/${file}`);
 }
 
+function isSeoBoilerplate(text: string): boolean {
+  return /^(?:read|baca)\s+(?:komik|manga|manhwa|manhua|webtoon)?/i.test(text) &&
+    /(?:online|free|gratis|bahasa\s+indonesia|updated\s+daily|latest\s+chapter|terbaru)/i.test(text);
+}
+
+function extractSynopsisFromHtml($: cheerio.CheerioAPI): string {
+  // 1. Check JSON-LD structured data description
+  const jsonLdScripts = $('script[type="application/ld+json"]');
+  for (let i = 0; i < jsonLdScripts.length; i++) {
+    const rawJson = $(jsonLdScripts[i]).html();
+    if (!rawJson) continue;
+    try {
+      const parsed = JSON.parse(rawJson) as unknown;
+      const queue: unknown[] = [parsed];
+      while (queue.length > 0) {
+        const node = queue.shift();
+        if (!node || typeof node !== 'object') continue;
+        if (Array.isArray(node)) {
+          queue.push(...node);
+          continue;
+        }
+        const rec = node as Record<string, unknown>;
+        if (typeof rec.description === 'string') {
+          const cleaned = cleanSynopsisText(rec.description);
+          if (cleaned.length >= 40 && !isSeoBoilerplate(cleaned)) {
+            return cleaned;
+          }
+        }
+        if (rec['@graph']) queue.push(rec['@graph']);
+      }
+    } catch {
+      // ignore malformed JSON-LD
+    }
+  }
+
+  // 2. Check common manga / webtoon synopsis DOM selectors
+  const selectors = [
+    '[itemprop="description"]',
+    '.summary__content',
+    '.seriestucon .entry-content',
+    '.entry-content[itemprop="description"]',
+    '#synopsis',
+    '.synopsis',
+    '#sinopsis',
+    '.sinopsis',
+    '.series-synops',
+    '.panel-story-info-description',
+    '.story-info-right-extent',
+    '.detail_info .summary',
+    '.summary_text',
+    '.desc',
+    '[class*="synopsis" i]',
+    '[id*="synopsis" i]',
+    '[class*="summary" i]',
+    '[id*="description" i]',
+  ];
+
+  for (const sel of selectors) {
+    const nodes = $(sel);
+    for (let i = 0; i < nodes.length; i++) {
+      const el = $(nodes[i]).clone();
+      el.find('script, style, button, .show-more, .read-more, h1, h2, h3, h4').remove();
+
+      const paragraphs = el
+        .find('p')
+        .map((_, p) => $(p).text().replace(/\s+/g, ' ').trim())
+        .get()
+        .filter((line) => line.length > 0 && !/^(?:show more|read more|see more|selengkapnya)$/i.test(line));
+
+      const rawText = paragraphs.length > 0 ? paragraphs.join('\n\n') : el.text().replace(/\s+/g, ' ').trim();
+      const cleaned = cleanSynopsisText(rawText);
+
+      if (cleaned.length >= 30 && !isSeoBoilerplate(cleaned)) {
+        return cleaned;
+      }
+    }
+  }
+
+  // 3. Fallback to og:description / meta description
+  const metaDesc = cleanSynopsisText(
+    $('meta[property="og:description"]').attr('content') ||
+      $('meta[name="description"]').attr('content') ||
+      ''
+  );
+
+  if (metaDesc && !isSeoBoilerplate(metaDesc)) {
+    return metaDesc;
+  }
+
+  return metaDesc || 'No synopsis found on the original page.';
+}
+
 export async function parseGenericHtmlSeries(rawUrl: string): Promise<ParsedSeries> {
   const res = await safeFetch(rawUrl, {
     allowedContentTypes: ['text/html', 'application/xhtml+xml'],
@@ -292,21 +388,15 @@ export async function parseGenericHtmlSeries(rawUrl: string): Promise<ParsedSeri
   const $ = cheerio.load(html);
   const pageUrl = new URL(res.finalUrl);
 
+  // Prefer series heading element (cleanest manga/webtoon title without site SEO suffix)
   const rawTitle =
+    $('h1.entry-title, h1.series-title, h1.subj, h1[itemprop="name"], .post-title h1, h1').first().text() ||
     $('meta[property="og:title"]').attr('content') ||
-    $('h1').first().text() ||
     $('title').text() ||
     pageUrl.hostname;
-  const title = rawTitle.replace(/\s+/g, ' ').replace(/\s*[-|–]\s*[^-|–]+$/, '').trim() || rawTitle.trim();
+  const title = cleanSeriesTitle(rawTitle, pageUrl.hostname);
 
-  const description = (
-    $('meta[property="og:description"]').attr('content') ||
-    $('meta[name="description"]').attr('content') ||
-    'Parsed directly from the provided public series page.'
-  )
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 420);
+  const description = extractSynopsisFromHtml($);
 
   const rawCover =
     $('meta[property="og:image"]').attr('content') ||
@@ -355,12 +445,21 @@ export async function parseGenericHtmlSeries(rawUrl: string): Promise<ParsedSeri
     const numVal = Number.parseFloat(numStr);
     if (!Number.isFinite(numVal)) return;
 
+    const rawLinkText = $(el).text().replace(/\s+/g, ' ').trim();
+    const cleanedTitle = rawLinkText
+      .replace(
+        /(?:[\s\-–—·•|,:]+)?\b(?:\d+\s*(?:years?|yrs?|months?|mos?|weeks?|wks?|days?|hours?|hrs?|minutes?|mins?|seconds?|secs?|tahun|bulan|minggu|hari|jam|menit|detik)\s*(?:ago|yang\s+lalu|lalu)|just\s+now|yesterday|today|kemarin|hari\s+ini|baru\s+saja)\b.*$/i,
+        ''
+      )
+      .replace(/[\s\-–—·•|,:]+$/, '')
+      .trim();
+
     seenUrls.add(normalized);
     chapters.push({
       id: `html-${chapters.length + 1}-${numStr}`,
       number: numStr,
       numericOrder: numVal,
-      title: linkText.length > 0 && linkText.length <= 90 ? linkText : `Chapter ${numStr}`,
+      title: cleanedTitle.length > 0 && cleanedTitle.length <= 90 ? cleanedTitle : `Chapter ${numStr}`,
       language: 'en',
       pageCount: 0,
       url: normalized,
@@ -374,7 +473,16 @@ export async function parseGenericHtmlSeries(rawUrl: string): Promise<ParsedSeri
     );
   }
 
-  chapters.sort((a, b) => a.numericOrder - b.numericOrder);
+  // Deduplicate by numeric chapter number so duplicate "Read First / Chapter 1" anchors don't repeat
+  const byChapterNum = new Map<number, ParsedChapter>();
+  for (const ch of chapters) {
+    const existing = byChapterNum.get(ch.numericOrder);
+    if (!existing) {
+      byChapterNum.set(ch.numericOrder, ch);
+    }
+  }
+
+  const dedupedChapters = Array.from(byChapterNum.values()).sort((a, b) => a.numericOrder - b.numericOrder);
 
   return {
     id: `html-${Buffer.from(pageUrl.toString()).toString('base64url').slice(0, 16)}`,
@@ -383,12 +491,12 @@ export async function parseGenericHtmlSeries(rawUrl: string): Promise<ParsedSeri
     description,
     status: 'parsed',
     year: null,
-    tags: [pageUrl.hostname],
+    tags: [],
     coverUrl: resolvedCover,
     sourceUrl: res.finalUrl,
     source: 'html',
     languages: ['en'],
-    chapters,
+    chapters: dedupedChapters,
   };
 }
 

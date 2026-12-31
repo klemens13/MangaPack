@@ -120,9 +120,11 @@ export default function App() {
   };
 
   const applyLoadedSeries = (loaded: SeriesData) => {
-    setSeries(loaded);
-    // Select first 10 chapters by default so users can immediately click download or expand to All
-    setSelectedIds(new Set(loaded.chapters.slice(0, 10).map((c) => c.id)));
+    const ordered = [...loaded.chapters].sort((a, b) => a.numericOrder - b.numericOrder);
+    const ch1Index = ordered.findIndex((c) => c.numericOrder === 1);
+    const defaultStart = ch1Index >= 0 ? ch1Index : 0;
+    setSeries({ ...loaded, chapters: ordered });
+    setSelectedIds(new Set(ordered.slice(defaultStart, defaultStart + 10).map((c) => c.id)));
     scrollToWorkspace();
   };
 
